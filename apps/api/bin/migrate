@@ -1,0 +1,65 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use TaskFlow\Infrastructure\Persistence\PdoConnection;
+use Dotenv\Dotenv;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$apiDir = dirname(__DIR__);
+$rootDir = dirname(__DIR__, 3);
+
+if (file_exists($apiDir . '/.env')) {
+    Dotenv::createImmutable($apiDir)->safeLoad();
+}
+
+if (file_exists($rootDir . '/.env')) {
+    Dotenv::createImmutable($rootDir)->safeLoad();
+}
+
+$pdo = PdoConnection::createFromEnv();
+
+$pdo->exec('CREATE TABLE IF NOT EXISTS schema_migrations (filename VARCHAR(255) PRIMARY KEY, executed_at TIMESTAMP NOT NULL DEFAULT NOW())');
+
+$executed = $pdo->query('SELECT filename FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
+$executedMap = array_flip($executed);
+
+$migrations = glob(__DIR__ . '/../database/migrations/*.sql');
+sort($migrations);
+
+if ($migrations === []) {
+    fwrite(STDOUT, "No migrations found.\n");
+    exit(0);
+}
+
+foreach ($migrations as $file) {
+    $name = basename($file);
+    if (isset($executedMap[$name])) {
+        fwrite(STDOUT, "Skipping {$name}\n");
+        continue;
+    }
+
+    $sql = file_get_contents($file);
+    if ($sql === false) {
+        fwrite(STDERR, "Failed to read {$name}\n");
+        exit(1);
+    }
+
+    $pdo->beginTransaction();
+
+    try {
+        $pdo->exec($sql);
+        $stmt = $pdo->prepare('INSERT INTO schema_migrations (filename) VALUES (:filename)');
+        $stmt->execute([':filename' => $name]);
+        $pdo->commit();
+        fwrite(STDOUT, "Applied {$name}\n");
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        fwrite(STDERR, "Migration failed ({$name}): " . $e->getMessage() . "\n");
+        exit(1);
+    }
+}
+
+fwrite(STDOUT, "Migrations finished successfully.\n");

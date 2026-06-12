@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit bootstrap="apps/api/vendor/autoload.php" colors="true">
+  <testsuites>
+    <testsuite name="TaskFlow API Test Suite">
+      <directory>apps/api/tests</directory>
+    </testsuite>
+  </testsuites>
+</phpunit>

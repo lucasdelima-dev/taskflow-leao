@@ -1,0 +1,72 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use DI\ContainerBuilder;
+use Dotenv\Dotenv;
+use TaskFlow\Domain\Repositories\MessageDispatchRepositoryInterface;
+use TaskFlow\Domain\Services\NotificationGatewayInterface;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$apiDir = dirname(__DIR__);
+$rootDir = dirname(__DIR__, 3);
+
+if (file_exists($apiDir . '/.env')) {
+    Dotenv::createImmutable($apiDir)->safeLoad();
+}
+
+$rootEnv = $rootDir . '/.env';
+if (file_exists($rootEnv)) {
+    Dotenv::createImmutable($rootDir)->safeLoad();
+}
+
+$builder = new ContainerBuilder();
+$builder->addDefinitions(require $apiDir . '/config/container.php');
+$container = $builder->build();
+
+/** @var MessageDispatchRepositoryInterface $dispatches */
+$dispatches = $container->get(MessageDispatchRepositoryInterface::class);
+/** @var NotificationGatewayInterface $notification */
+$notification = $container->get(NotificationGatewayInterface::class);
+
+$loop = in_array('--loop', $argv, true);
+$sleepSeconds = 5;
+
+$run = static function () use ($dispatches, $notification): int {
+    $pending = $dispatches->findPending(100);
+    if ($pending === []) {
+        fwrite(STDOUT, "No pending messages.\n");
+        return 0;
+    }
+
+    foreach ($pending as $item) {
+        $id = (int) $item['id'];
+        $channel = (string) ($item['channel'] ?? 'telegram');
+        $recipient = (string) $item['recipient_id'];
+        $message = (string) $item['message'];
+
+        $result = $notification->sendMessage($channel, $recipient, $message);
+
+        if ($result->success) {
+            $dispatches->markSent($id, $result->externalMessageId);
+            fwrite(STDOUT, sprintf("Message #%d sent.\n", $id));
+            continue;
+        }
+
+        $dispatches->markFailed($id, $result->errorMessage ?? 'Unknown error');
+        fwrite(STDERR, sprintf("Message #%d failed: %s\n", $id, $result->errorMessage ?? 'Unknown error'));
+    }
+
+    return 0;
+};
+
+if (!$loop) {
+    exit($run());
+}
+
+while (true) {
+    $run();
+    sleep($sleepSeconds);
+}

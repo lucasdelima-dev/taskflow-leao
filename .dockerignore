@@ -1,0 +1,24 @@
+.git
+.github
+.agents
+.codex
+
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+apps/api/vendor
+apps/api/.phpunit.result.cache
+apps/web/node_modules
+apps/web/dist
+
+node_modules
+vendor
+coverage
+.cache
+.tmp
+tmp
+*.log
+PADRAO DE PROJETO.TXT
+README.assets

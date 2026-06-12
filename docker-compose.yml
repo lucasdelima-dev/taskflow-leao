@@ -1,0 +1,60 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: infra/docker/api/Dockerfile
+      args:
+        APP_ENV: development
+    container_name: taskflow_app
+    working_dir: /var/www/api
+    volumes:
+      - ./apps/api:/var/www/api
+      - api_vendor:/var/www/api/vendor
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+
+  nginx:
+    build:
+      context: .
+      dockerfile: infra/docker/nginx/Dockerfile
+    container_name: taskflow_nginx
+    ports:
+      - "8080:80"
+    depends_on:
+      - app
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: taskflow_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: taskflow
+      POSTGRES_USER: taskflow
+      POSTGRES_PASSWORD: taskflow
+    ports:
+      - "55432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  worker:
+    build:
+      context: .
+      dockerfile: infra/docker/api/Dockerfile
+      args:
+        APP_ENV: development
+    container_name: taskflow_worker
+    working_dir: /var/www/api
+    command: ["php", "bin/worker-send-messages", "--loop"]
+    volumes:
+      - ./apps/api:/var/www/api
+      - api_vendor:/var/www/api/vendor
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+  api_vendor:

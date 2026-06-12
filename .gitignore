@@ -1,0 +1,44 @@
+# Runtime env files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Dependencies
+/vendor/
+/apps/api/vendor/
+/node_modules/
+/apps/web/node_modules/
+
+# Build artifacts
+/dist/
+/apps/web/dist/
+/public/build/
+coverage/
+
+# Test and cache files
+.phpunit.result.cache
+/apps/api/.phpunit.result.cache
+.cache/
+.tmp/
+tmp/
+
+# Logs
+*.log
+logs/
+
+# IDE and OS
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local notes and imported references
+/PADRAO DE PROJETO.TXT
+
+# Docker/local database dumps
+*.sql.gz
+*.dump
+*.backup

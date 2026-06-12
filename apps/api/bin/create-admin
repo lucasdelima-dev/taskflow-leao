@@ -1,0 +1,51 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use DI\ContainerBuilder;
+use Dotenv\Dotenv;
+use TaskFlow\Domain\Repositories\UserRepositoryInterface;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$apiDir = dirname(__DIR__);
+$rootDir = dirname(__DIR__, 3);
+
+if (file_exists($apiDir . '/.env')) {
+    Dotenv::createImmutable($apiDir)->safeLoad();
+}
+
+if (file_exists($rootDir . '/.env')) {
+    Dotenv::createImmutable($rootDir)->safeLoad();
+}
+
+$name = $argv[1] ?? getenv('ADMIN_NAME') ?: 'Administrador';
+$email = $argv[2] ?? getenv('ADMIN_EMAIL') ?: 'admin@taskflow.local';
+$password = $argv[3] ?? getenv('ADMIN_PASSWORD') ?: null;
+
+if ($password === null || strlen((string) $password) < 8) {
+    fwrite(STDERR, "Usage: php bin/create-admin \"Name\" email@example.com password-min-8\n");
+    exit(1);
+}
+
+$builder = new ContainerBuilder();
+$builder->addDefinitions(require $apiDir . '/config/container.php');
+$container = $builder->build();
+
+/** @var UserRepositoryInterface $users */
+$users = $container->get(UserRepositoryInterface::class);
+
+if ($users->findByEmail((string) $email) !== null) {
+    fwrite(STDOUT, "Admin user already exists: {$email}\n");
+    exit(0);
+}
+
+$users->create(
+    (string) $name,
+    strtolower((string) $email),
+    password_hash((string) $password, PASSWORD_DEFAULT),
+    'admin',
+);
+
+fwrite(STDOUT, "Admin user created: {$email}\n");
