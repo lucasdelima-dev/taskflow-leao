@@ -37,6 +37,9 @@ Thumbs.db
 
 # Local notes and imported references
 /PADRAO DE PROJETO.TXT
+/padrao de projeto.txt
+/PADRAO DE PROJETO.txt
+/Padrao de Projeto.txt
 
 # Docker/local database dumps
 *.sql.gz
